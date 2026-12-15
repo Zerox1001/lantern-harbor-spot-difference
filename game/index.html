@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Harbor — Spot the Difference</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #fff7e6;
+    --gold: #ffd166;
+    --panel: #1b2138;
+    --panel2: #252d4a;
+    --line: #43507a;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #101527; color: var(--ink); font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 10px 14px 14px; }
+  header { width: min(1520px, 100%); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 4px 2px 10px; }
+  h1 { font-size: clamp(20px, 2.4vw, 32px); margin: 0; letter-spacing: 0.4px; }
+  h1 .sub { color: var(--gold); font-size: 0.62em; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; vertical-align: middle; margin-left: 10px; }
+  .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-left: auto; font-size: clamp(14px, 1.5vw, 19px); font-weight: 700; }
+  .hud .label { color: #aebadd; font-weight: 600; font-size: 0.72em; text-transform: uppercase; letter-spacing: 1px; margin-right: 5px; }
+  #remaining { color: var(--gold); font-size: 1.25em; }
+  #pips { display: inline-flex; gap: 5px; align-items: center; }
+  .pip { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--gold); background: transparent; display: inline-block; }
+  .pip.found { background: var(--gold); }
+  #timer-wrap { min-width: 168px; }
+  #timer.low { color: var(--bad); animation: pulse 0.7s infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+  #timer-track { height: 8px; background: #39466e; border-radius: 5px; margin-top: 3px; overflow: hidden; }
+  #timer-fill { height: 100%; background: linear-gradient(90deg, #2ec4b6, #ffd166); border-radius: 5px; transition: width 0.2s linear; }
+  .hud button {
+    font: inherit; font-size: 0.82em; font-weight: 700; color: var(--ink);
+    background: var(--panel2); border: 2px solid var(--line); border-radius: 10px;
+    padding: 6px 13px; cursor: pointer;
+  }
+  .hud button:hover { border-color: var(--gold); }
+  .hud button:focus-visible, #overlay-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #level-name { color: #aebadd; font-size: 0.85em; font-weight: 700; }
+  main { width: min(1520px, 100%); }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .panels { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figcaption {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel); border: 2px solid var(--line); border-bottom: none;
+    border-radius: 12px 12px 0 0; padding: 7px 14px; font-weight: 800; letter-spacing: 1.4px; font-size: 14px;
+  }
+  figcaption .tag { color: var(--gold); letter-spacing: 0; font-weight: 700; }
+  canvas.panel {
+    width: 100%; height: auto; display: block; background: #57a8e8;
+    border: 2px solid var(--line); border-radius: 0 0 12px 12px; cursor: crosshair; touch-action: manipulation;
+  }
+  footer { width: min(1520px, 100%); display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; padding-top: 10px; color: #aebadd; font-size: 14.5px; }
+  footer kbd {
+    background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px;
+    padding: 1px 7px; font-family: inherit; font-weight: 700; color: var(--ink);
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(16px);
+    background: var(--panel); border: 2px solid var(--gold); color: var(--ink);
+    padding: 10px 22px; border-radius: 999px; font-weight: 800; font-size: 17px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; z-index: 30;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 11, 24, 0.55); z-index: 20; padding: 20px;
+  }
+  #overlay.hidden { display: none; }
+  .overlay-card {
+    background: var(--panel); border: 3px solid var(--gold); border-radius: 20px;
+    padding: 30px 44px; text-align: center; max-width: 560px;
+    box-shadow: 0 18px 60px rgba(0,0,0,0.55);
+  }
+  .overlay-card h2 { margin: 0 0 10px; font-size: 36px; color: var(--gold); }
+  .overlay-card p { margin: 0 0 22px; font-size: 17px; line-height: 1.45; color: #d7def5; }
+  #overlay-button {
+    font: inherit; font-size: 19px; font-weight: 800; color: #241a05;
+    background: var(--gold); border: none; border-radius: 999px; padding: 13px 34px; cursor: pointer;
+  }
+  #overlay-button:hover { background: #ffe29a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) {
+    #timer.low { animation: none; }
+    #toast { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏮 Lantern Harbor <span class="sub">Spot the difference</span></h1>
+  <div class="hud" aria-label="Game status">
+    <span id="level-name">Set 1 · Day Harbor</span>
+    <span><span class="label">Remaining</span><span id="remaining">5 differences left</span> <span id="pips" aria-hidden="true"></span></span>
+    <span id="timer-wrap"><span class="label">Time</span><span id="timer">2:30</span><div id="timer-track"><div id="timer-fill"></div></div></span>
+    <span><span class="label">Score</span><span id="score">0</span></span>
+    <span><span class="label">Misses</span><span id="mistakes">0</span></span>
+    <button id="hint-button" type="button">💡 <span id="hints">3 hints left</span></button>
+    <button id="mute-button" type="button">Sound: on</button>
+    <button id="restart-button" type="button">Restart set</button>
+  </div>
+</header>
+<main>
+  <div class="panels">
+    <figure>
+      <figcaption><span>THE ORIGINAL HARBOR</span><span class="tag">study this one</span></figcaption>
+      <canvas id="left" class="panel" width="720" height="540" aria-label="Original harbour picture. Click a difference here or on the changed picture."></canvas>
+    </figure>
+    <figure>
+      <figcaption><span>THE CHANGED HARBOR</span><span class="tag">5 things moved… or did they?</span></figcaption>
+      <canvas id="right" class="panel" width="720" height="540" aria-label="Changed harbour picture. Click a difference here or on the original picture."></canvas>
+    </figure>
+  </div>
+</main>
+<footer>
+  <span><kbd>Click</kbd> mark a difference</span>
+  <span><kbd>←↑↓→</kbd> / <kbd>WASD</kbd> move the ring &nbsp;<kbd>Space</kbd> mark</span>
+  <span><kbd>Tab</kbd> switch picture</span>
+  <span><kbd>H</kbd> hint</span>
+  <span><kbd>P</kbd> pause</span>
+  <span><kbd>R</kbd> restart</span>
+  <span><kbd>M</kbd> sound</span>
+</footer>
+<div id="toast" aria-hidden="true"></div>
+<div id="overlay">
+  <div class="overlay-card">
+    <h2 id="overlay-title">Lantern Harbor</h2>
+    <p id="overlay-text"></p>
+    <button id="overlay-button" type="button">Start</button>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
